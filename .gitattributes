@@ -1,0 +1,2 @@
+# Go source is LF everywhere: gofmt, go vet and the generator's --check read the bytes as they are.
+* text eol=lf
