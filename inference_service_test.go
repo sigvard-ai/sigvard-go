@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/sigvard-ai/sigvard-go/inference"
+	"github.com/sigvard-ai/sigvard-go/internal/useragent"
 )
 
 const testEndpointID = "E1000000-1111-2222-3333-444455556666"
@@ -437,7 +437,7 @@ func TestInferenceClientAnswersThisPackagesErrorClassesWithTheInferenceErrorAsCa
 	if strings.Contains(fmt.Sprintf("%v %+v %#v", err, notFound, limited), "sgv_endpoint_secret") {
 		t.Fatal("the key is in an error")
 	}
-	want := "sigvard-go/" + Version + "|sigvard-go/" + Version + " (" + runtime.Version() + ")"
+	want := "sigvard-go/" + Version + "|" + useragent.Build(Version)
 	if got := clientHeader.Load().(string); got != want {
 		t.Fatalf("headers %q", got)
 	}

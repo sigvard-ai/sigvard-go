@@ -16,6 +16,8 @@ type LaunchParams struct {
 	// holds anything else meanwhile. Empty sends none.
 	DraftStamp string
 	// Queue holds the rest of the queue request as the API takes it (Fallbacks, the plan's Estimate, StopOnStall, ...).
+	// A launch the sanity check of the run's settings flags is refused with LAUNCH_NEEDS_CONFIRMATION, each check on a
+	// line of its own; Queue.Confirm set to true launches it as it is.
 	// Its OfferID, SpendCapUsd, MaxDurationMinutes and DraftStamp are ignored: the fields above give them.
 	Queue QueueRunRequest
 }

@@ -4,10 +4,11 @@ import (
 	"context"
 	"math/rand/v2"
 	"net/http"
-	"runtime"
 	"runtime/debug"
 	"strings"
 	"time"
+
+	"github.com/sigvard-ai/sigvard-go/internal/useragent"
 )
 
 // modulePath is the Sigvard Go SDK's module, whose version the client names in its headers.
@@ -49,7 +50,7 @@ func NewClient(key string, opts ...Option) (*Client, error) {
 	t.config.baseURL = strings.TrimRight(t.config.baseURL, "/")
 	headers := map[string]string{
 		"X-Sigvard-Client": "sigvard-go/" + moduleVersion(),
-		"User-Agent":       "sigvard-go/" + moduleVersion() + " (" + runtime.Version() + ")",
+		"User-Agent":       useragent.Build(moduleVersion()),
 	}
 	for name, value := range cfg.headers {
 		headers[name] = value

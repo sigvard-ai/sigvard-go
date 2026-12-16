@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.2.0 (2026-12-16)
+
+The API gained optional fields and a refusal code; nothing an earlier caller sends or reads changes meaning, except
+the two fractions of a run's dataset facts and the row fingerprints of a save's metrics, which moved (below).
+
+- Refusal codes: a `Refusal...` constant for every code a refusal of the API starts its message with
+  (`sigvard.RefusalLaunchNeedsConfirmation`, ...) and `sigvard.RefusalCodes`, so `Error.Code` can be compared against a
+  known name. `RUN_CHANGED_MEANWHILE` now says what changed in the meantime.
+- Launch confirmation: `QueueRunRequest.Confirm` (in `RunLaunchParams.Queue`). A launch the sanity check of the run's
+  settings flags (a few rows, a handful of steps, many passes, a full fine-tune on a few tokens, a held-out share that
+  holds no row) is refused with `LAUNCH_NEEDS_CONFIRMATION`, each check on a line of its own; `Queue.Confirm` set to
+  true launches it as it is. The plan's training steps list those checks with what was measured and the threshold
+  (`TrainingStepsPlan.LaunchChecks`, `TrainingLaunchCheck`).
+- A launch that names no `Substitution` accepts `same-card`: the same card from another host, within a price bound,
+  when the picked offer is gone (`none` keeps the offer alone, `equivalent` any card the run fits).
+- Optimizer state: `RunConfig.KeepOptimizerState` (and the machines' config) chooses whether a save keeps the
+  optimizer's state; nil keeps it, as before. The evaluation cadence answers `UploadedSaves`, how many saves the run
+  uploads.
+- Scored rows: a checkpoint, a save of the overview, checkpoint zero and an exported checkpoint's manifest name the
+  rows they were scored on (`ScoredRows`, a `CheckpointRowSetView` per set with its fingerprint and count). The row
+  fingerprints (`rows/*`) are no longer part of a save's `Metrics`.
+- A run's split is told by its rows: `RunDatasetFactsView` keeps `TrainRows`, `ValidationRows` and `TestRows` and no
+  longer has `HoldoutFraction` and `ValidationFraction` (the config's `HoldoutFraction` stays the one split a caller
+  sets).
+- Held-out answers against the reference: each evaluation pair answers `BaseAnswer`, `TunedAnswer` (whether each says
+  the reference) and its `Outcome` (`regressed`, `fixed`, `kept`, `still_differs`, `unjudged`), regressions first, and
+  the evaluation counts the pairs by outcome (`Answers`, `RunEvaluationAnswersView`). An answer cut at the token limit
+  is counted apart, never as wrong.
+- Cost: a run's cost is one figure across its answers, and every amount and lease cost says what it rests on
+  (`Basis`: `RunCostViewBasisProviderInvoice`, `...Measured` or `...Estimated`, and the same for `RunLeaseCostView`);
+  the cost answers the bytes the machines downloaded and uploaded (`DownloadedBytes`, `UploadedBytes`) and the
+  breakdown's traffic part its `Bytes`. An ended run whose sum is not final yet answers `Pending`
+  (`*RunCostPendingView`: machines still being given back, those awaiting their final figure, `FinalBy` and a
+  sentence).
+- Each charge or settlement in a run's lifecycle after a lease's work ended carries a `Note` saying what it is.
+- The estimate's setup cost tells the download of the environment, model and data apart, as traffic with its
+  gigabytes (`DownloadCost`, `DownloadText`), from renting and preparing the machine (`HoldText`).
+- One base for comparison: a run's baseline names checkpoint zero's figure where it scored the base apart, and which
+  comparison reads which (`RunBaselineView.Note`).
+- Every request, the inference client's and the live hub's negotiation and WebSocket included, sends
+  `User-Agent: sigvard-go/<version> go/<go version> <os>/<arch>` (e.g. `sigvard-go/0.2.0 go/1.23.4 windows/amd64`),
+  so the server sees which SDK, Go and operating system call it; nothing that names a machine or a person.
+  `X-Sigvard-Client` is unchanged. `WithHeader` (of both packages) stores the header under its canonical name, so a
+  `User-Agent` given in any letter case replaces the SDK's.
+
 ## 0.1.0 (2026-12-15)
 
 - The client: `sigvard.NewClient` with functional options, the key exchange and its renewal (single-flight, one

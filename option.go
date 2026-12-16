@@ -46,13 +46,14 @@ func WithMaxRetries(n int) Option {
 	return func(c *clientConfig) { c.maxRetries = n }
 }
 
-// WithHeader adds a header sent with every call.
+// WithHeader adds a header sent with every call; it replaces the SDK's own header of that name (User-Agent,
+// X-Sigvard-Client), whatever its letter case.
 func WithHeader(name, value string) Option {
 	return func(c *clientConfig) {
 		if c.headers == nil {
 			c.headers = map[string]string{}
 		}
-		c.headers[name] = value
+		c.headers[http.CanonicalHeaderKey(name)] = value
 	}
 }
 

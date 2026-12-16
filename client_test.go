@@ -5,11 +5,12 @@ import (
 	"errors"
 	"reflect"
 	"regexp"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/sigvard-ai/sigvard-go/internal/useragent"
 )
 
 const testKey = "sgvpat_abc_secret"
@@ -62,9 +63,23 @@ func TestClientExchangesTheKeyOnceAndAnswersTheData(t *testing.T) {
 		}
 	}
 	mustEqual(t, reads[0].header.Get("X-Sigvard-Client"), "sigvard-go/"+Version, "X-Sigvard-Client")
-	mustEqual(t, reads[0].header.Get("User-Agent"), "sigvard-go/"+Version+" ("+runtime.Version()+")", "User-Agent")
+	mustEqual(t, reads[0].header.Get("User-Agent"), useragent.Build(Version), "User-Agent")
 	mustEqual(t, reads[0].path, "/api/runs/r1", "path")
 	mustEqual(t, client.OrganizationID(), "org-1", "organization")
+}
+
+func TestClientSendsTheProgramsOwnUserAgentWhateverItsLetterCase(t *testing.T) {
+	api := newFakeAPI(t, map[string][]fakeAnswer{
+		"POST /api/auth/pat/exchange": {exchangeAnswer("org-1", 60)},
+		"GET /api/runs/r1":            {okAnswer(map[string]any{"id": "r1"})},
+	})
+	client := newTestClient(t, api, WithHeader("user-agent", "my-app/1.0"))
+	if _, err := client.Raw.GetRun(context.Background(), GetRunParams{ID: "r1"}); err != nil {
+		t.Fatal(err)
+	}
+	read := api.callsTo("/runs/r1")[0]
+	mustEqual(t, strings.Join(read.header.Values("User-Agent"), ", "), "my-app/1.0", "User-Agent")
+	mustEqual(t, read.header.Get("X-Sigvard-Client"), "sigvard-go/"+Version, "X-Sigvard-Client")
 }
 
 func TestClientBuildsTheQueryAndLeavesOutWhatIsNotGiven(t *testing.T) {

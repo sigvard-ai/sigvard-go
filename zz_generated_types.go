@@ -1059,6 +1059,13 @@ type CheckpointRequest struct {
 	Name *string `json:"name,omitzero"`
 }
 
+// CheckpointRowSetView is the schema CheckpointRowSetView of the API reference.
+type CheckpointRowSetView struct {
+	Set         string `json:"set"`
+	Fingerprint string `json:"fingerprint"`
+	Count       *int   `json:"count"`
+}
+
 // CheckpointSampleView is the schema CheckpointSampleView of the API reference.
 type CheckpointSampleView struct {
 	Prompt    string `json:"prompt"`
@@ -1094,6 +1101,7 @@ type CheckpointSaveView struct {
 	Saves           int                    `json:"saves"`
 	Samples         []CheckpointSampleView `json:"samples"`
 	LeadsIn         []string               `json:"leadsIn"`
+	ScoredRows      []CheckpointRowSetView `json:"scoredRows"`
 }
 
 // CheckpointScoreView is the schema CheckpointScoreView of the API reference.
@@ -1170,22 +1178,23 @@ type CheckpointTryoutsView struct {
 
 // CheckpointView is the schema CheckpointView of the API reference.
 type CheckpointView struct {
-	ID                CheckpointId         `json:"id"`
-	RunID             RunId                `json:"runId"`
-	Step              int                  `json:"step"`
-	Path              string               `json:"path"`
-	SizeBytes         int64                `json:"sizeBytes"`
-	Metrics           map[string]*float64  `json:"metrics"`
-	CreatedAt         string               `json:"createdAt"`
-	OrganizationID    OrganizationId       `json:"organizationId"`
-	Name              string               `json:"name"`
-	InferenceManifest string               `json:"inferenceManifest"`
-	IsResult          bool                 `json:"isResult"`
-	LeadsIn           []string             `json:"leadsIn"`
-	ServingRefusal    string               `json:"servingRefusal"`
-	RemovalReason     *CheckpointBytesLoss `json:"removalReason"`
-	RemovedAt         string               `json:"removedAt"`
-	SaveSeconds       *float64             `json:"saveSeconds"`
+	ID                CheckpointId           `json:"id"`
+	RunID             RunId                  `json:"runId"`
+	Step              int                    `json:"step"`
+	Path              string                 `json:"path"`
+	SizeBytes         int64                  `json:"sizeBytes"`
+	Metrics           map[string]*float64    `json:"metrics"`
+	CreatedAt         string                 `json:"createdAt"`
+	OrganizationID    OrganizationId         `json:"organizationId"`
+	Name              string                 `json:"name"`
+	InferenceManifest string                 `json:"inferenceManifest"`
+	IsResult          bool                   `json:"isResult"`
+	LeadsIn           []string               `json:"leadsIn"`
+	ServingRefusal    string                 `json:"servingRefusal"`
+	RemovalReason     *CheckpointBytesLoss   `json:"removalReason"`
+	RemovedAt         string                 `json:"removedAt"`
+	SaveSeconds       *float64               `json:"saveSeconds"`
+	ScoredRows        []CheckpointRowSetView `json:"scoredRows"`
 }
 
 // CheckpointZeroSaveView is the schema CheckpointZeroSaveView of the API reference.
@@ -1224,6 +1233,7 @@ type CheckpointZeroView struct {
 	Samples    []CheckpointSampleView   `json:"samples"`
 	Shelf      string                   `json:"shelf"`
 	ScoredAt   string                   `json:"scoredAt"`
+	ScoredRows []CheckpointRowSetView   `json:"scoredRows"`
 }
 
 // ClarificationQuestionView is the schema ClarificationQuestionView of the API reference.
@@ -3049,13 +3059,14 @@ type ExportRunToWandbRequest struct {
 
 // ExportedCheckpointView is the schema ExportedCheckpointView of the API reference.
 type ExportedCheckpointView struct {
-	Name      string              `json:"name"`
-	Step      int                 `json:"step"`
-	Metrics   map[string]*float64 `json:"metrics"`
-	Picked    bool                `json:"picked"`
-	CreatedAt string              `json:"createdAt"`
-	Result    bool                `json:"result"`
-	LeadsIn   []string            `json:"leadsIn"`
+	Name       string                 `json:"name"`
+	Step       int                    `json:"step"`
+	Metrics    map[string]*float64    `json:"metrics"`
+	Picked     bool                   `json:"picked"`
+	CreatedAt  string                 `json:"createdAt"`
+	Result     bool                   `json:"result"`
+	LeadsIn    []string               `json:"leadsIn"`
+	ScoredRows []CheckpointRowSetView `json:"scoredRows"`
 }
 
 // ExportedLeaderView is the schema ExportedLeaderView of the API reference.
@@ -5786,6 +5797,7 @@ type MachinesRunConfig struct {
 	ControlPrompts           []string                            `json:"controlPrompts,omitzero"`
 	ProvokeCollectiveStall   *MachinesCollectiveStallProvocation `json:"provokeCollectiveStall,omitzero"`
 	MergedExport             *bool                               `json:"mergedExport,omitzero"`
+	KeepOptimizerState       *bool                               `json:"keepOptimizerState,omitzero"`
 	RopeYarnFactor           *float64                            `json:"ropeYarnFactor,omitzero"`
 	Reinforcement            *MachinesReinforcementSpec          `json:"reinforcement,omitzero"`
 	CustomLosses             []MachinesCustomLossSpec            `json:"customLosses,omitzero"`
@@ -6781,6 +6793,12 @@ type OfferSetupCostView struct {
 	DownloadBytes *int64   `json:"downloadBytes"`
 	Seconds       *float64 `json:"seconds"`
 	Text          string   `json:"text"`
+	// DownloadCost: The part of the cost that is the download, at the host's tariff; left out where nothing is downloaded or the host bills no download.
+	DownloadCost float64 `json:"downloadCost"`
+	// DownloadText: What is downloaded, its gigabytes and the tariff, in words.
+	DownloadText string `json:"downloadText"`
+	// HoldText: The rest of the cost (renting and preparing the machine, what the provider bills past its release), in words.
+	HoldText string `json:"holdText"`
 }
 
 // OfferTariffView is the schema OfferTariffView of the API reference.
@@ -7679,8 +7697,9 @@ const (
 
 // QueueRunRequest is the schema QueueRunRequest of the API reference. Fields left nil are not sent.
 type QueueRunRequest struct {
-	OfferID             *OfferId           `json:"offerId,omitzero"`
-	Fallbacks           []OfferId          `json:"fallbacks,omitzero"`
+	OfferID   *OfferId  `json:"offerId,omitzero"`
+	Fallbacks []OfferId `json:"fallbacks,omitzero"`
+	// Substitution: What may be rented when the picked offer is gone: `same-card` (the same card from another host, within a price bound), `none` (the offer alone) or `equivalent` (any card the run fits with as much memory). Left out, it is `same-card`.
 	Substitution        *string            `json:"substitution,omitzero"`
 	MaxDurationMinutes  *int               `json:"maxDurationMinutes,omitzero"`
 	PlannedSeconds      *float64           `json:"plannedSeconds,omitzero"`
@@ -7700,6 +7719,7 @@ type QueueRunRequest struct {
 	Estimate            *RunLaunchEstimate `json:"estimate,omitzero"`
 	PlannedTransferCost *float64           `json:"plannedTransferCost,omitzero"`
 	DiskBytes           *int64             `json:"diskBytes,omitzero"`
+	Confirm             *bool              `json:"confirm,omitzero"`
 }
 
 // QuoteComparisonScoringRequest is the schema QuoteComparisonScoringRequest of the API reference. Fields left nil are not sent.
@@ -8178,6 +8198,8 @@ type RunBaselineView struct {
 	ValLoss     *float64 `json:"valLoss"`
 	Metric      string   `json:"metric"`
 	MetricValue *float64 `json:"metricValue"`
+	// Note: Where checkpoint zero's own scoring measured the base weights' held-out loss otherwise than this baseline: both figures, and which comparison reads which. Left out where they agree.
+	Note string `json:"note"`
 }
 
 // RunBlindReviewView is the schema RunBlindReviewView of the API reference.
@@ -8309,6 +8331,8 @@ type RunChargeShareView struct {
 	Part   RunChargePart `json:"part"`
 	Amount float64       `json:"amount"`
 	Share  *float64      `json:"share"`
+	// Bytes: For the traffic, the bytes it carried down and up; left out for the other parts and where not counted.
+	Bytes int64 `json:"bytes"`
 }
 
 // RunConfig is the schema RunConfig of the API reference.
@@ -8347,6 +8371,7 @@ type RunConfig struct {
 	ControlPrompts           []string                    `json:"controlPrompts"`
 	ProvokeCollectiveStall   *CollectiveStallProvocation `json:"provokeCollectiveStall"`
 	MergedExport             *bool                       `json:"mergedExport"`
+	KeepOptimizerState       *bool                       `json:"keepOptimizerState"`
 	RopeYarnFactor           *float64                    `json:"ropeYarnFactor"`
 	Reinforcement            *ReinforcementSpec          `json:"reinforcement"`
 	CustomLosses             []CustomLossSpec            `json:"customLosses"`
@@ -8424,6 +8449,18 @@ type RunCostPartView struct {
 	AmountText string  `json:"amountText"`
 }
 
+// RunCostPendingView is the schema RunCostPendingView of the API reference.
+type RunCostPendingView struct {
+	// Releasing: Machines still being given back: their time until then is still charged.
+	Releasing int `json:"releasing"`
+	// AwaitingFigure: Machines given back whose final figure is not in yet and may still correct what was charged.
+	AwaitingFigure int `json:"awaitingFigure"`
+	// FinalBy: When the sum is final at the latest: a day after the last machine was given back; null while a machine is still being given back.
+	FinalBy string `json:"finalBy"`
+	// Text: The same in one sentence.
+	Text string `json:"text"`
+}
+
 // RunCostPointView is the schema RunCostPointView of the API reference.
 type RunCostPointView struct {
 	Step    int     `json:"step"`
@@ -8447,27 +8484,43 @@ type RunCostView struct {
 	Spend           []RunSpendPointView   `json:"spend"`
 	WithEstimate    []RunSpendPointView   `json:"withEstimate"`
 	Breakdown       *RunCostBreakdownView `json:"breakdown"`
+	// Basis: What the amount rests on: the provider's invoice, what was measured, or an estimate counted live; left out without an amount.
+	Basis RunCostViewBasis `json:"basis"`
+	// DownloadedBytes: What the run's machines downloaded, in bytes, as counted; left out where it was not counted.
+	DownloadedBytes int64 `json:"downloadedBytes"`
+	// UploadedBytes: What the run's machines uploaded, in bytes, as counted; left out where it was not counted.
+	UploadedBytes int64               `json:"uploadedBytes"`
+	Pending       *RunCostPendingView `json:"pending"`
 }
+
+// RunCostViewBasis is an open enum: the constants below are the values the reference names, and a value the platform adds
+// later is read as it comes.
+type RunCostViewBasis string
+
+// The values of RunCostViewBasis the reference names.
+const (
+	RunCostViewBasisProviderInvoice RunCostViewBasis = "provider_invoice"
+	RunCostViewBasisMeasured        RunCostViewBasis = "measured"
+	RunCostViewBasisEstimated       RunCostViewBasis = "estimated"
+)
 
 // RunDatasetFactsView is the schema RunDatasetFactsView of the API reference.
 type RunDatasetFactsView struct {
-	DatasetID          string                `json:"datasetId"`
-	Name               string                `json:"name"`
-	Revision           *int                  `json:"revision"`
-	Rows               *int64                `json:"rows"`
-	Bytes              *int64                `json:"bytes"`
-	TrainRows          *int64                `json:"trainRows"`
-	ValidationRows     *int64                `json:"validationRows"`
-	TestRows           *int64                `json:"testRows"`
-	HoldoutMethod      HoldoutMethod         `json:"holdoutMethod"`
-	HoldoutFraction    float64               `json:"holdoutFraction"`
-	ValidationFraction float64               `json:"validationFraction"`
-	HoldoutSeed        *int                  `json:"holdoutSeed"`
-	Format             CorpusFormat          `json:"format"`
-	Conversational     bool                  `json:"conversational"`
-	Source             *RunDatasetSourceView `json:"source"`
-	License            string                `json:"license"`
-	Described          bool                  `json:"described"`
+	DatasetID      string                `json:"datasetId"`
+	Name           string                `json:"name"`
+	Revision       *int                  `json:"revision"`
+	Rows           *int64                `json:"rows"`
+	Bytes          *int64                `json:"bytes"`
+	TrainRows      *int64                `json:"trainRows"`
+	ValidationRows *int64                `json:"validationRows"`
+	TestRows       *int64                `json:"testRows"`
+	HoldoutMethod  HoldoutMethod         `json:"holdoutMethod"`
+	HoldoutSeed    *int                  `json:"holdoutSeed"`
+	Format         CorpusFormat          `json:"format"`
+	Conversational bool                  `json:"conversational"`
+	Source         *RunDatasetSourceView `json:"source"`
+	License        string                `json:"license"`
+	Described      bool                  `json:"described"`
 }
 
 // RunDatasetSourceView is the schema RunDatasetSourceView of the API reference.
@@ -8568,6 +8621,15 @@ type RunDraftView struct {
 	FromVariant       string                    `json:"fromVariant"`
 }
 
+// RunEvaluationAnswersView is the schema RunEvaluationAnswersView of the API reference.
+type RunEvaluationAnswersView struct {
+	Regressed    int `json:"regressed"`
+	Fixed        int `json:"fixed"`
+	Kept         int `json:"kept"`
+	StillDiffers int `json:"stillDiffers"`
+	Unjudged     int `json:"unjudged"`
+}
+
 // RunEvaluationCriteriaView is the schema RunEvaluationCriteriaView of the API reference.
 type RunEvaluationCriteriaView struct {
 	Criteria          []RunEvaluationCriterionView `json:"criteria"`
@@ -8590,11 +8652,14 @@ type RunEvaluationCriterionView struct {
 
 // RunEvaluationPairView is the schema RunEvaluationPairView of the API reference.
 type RunEvaluationPairView struct {
-	Row       *int   `json:"row"`
-	Prompt    string `json:"prompt"`
-	Reference string `json:"reference"`
-	Base      string `json:"base"`
-	Tuned     string `json:"tuned"`
+	Row         *int   `json:"row"`
+	Prompt      string `json:"prompt"`
+	Reference   string `json:"reference"`
+	Base        string `json:"base"`
+	Tuned       string `json:"tuned"`
+	BaseAnswer  string `json:"baseAnswer"`
+	TunedAnswer string `json:"tunedAnswer"`
+	Outcome     string `json:"outcome"`
 }
 
 // RunEvaluationScoreView is the schema RunEvaluationScoreView of the API reference.
@@ -8628,6 +8693,7 @@ type RunEvaluationView struct {
 	LossByRow       *RunLossByRowView          `json:"lossByRow"`
 	GeneratedTokens *int64                     `json:"generatedTokens"`
 	RecordedAt      string                     `json:"recordedAt"`
+	Answers         *RunEvaluationAnswersView  `json:"answers"`
 }
 
 // RunEventView is the schema RunEventView of the API reference.
@@ -8857,7 +8923,20 @@ type RunLeaseCostView struct {
 	Lines           []RunCostLineView `json:"lines"`
 	NeverRented     bool              `json:"neverRented"`
 	Prices          *RunPricesView    `json:"prices"`
+	// Basis: What the figure rests on: the provider's invoice, what was measured, or an estimate counted live.
+	Basis RunLeaseCostViewBasis `json:"basis"`
 }
+
+// RunLeaseCostViewBasis is an open enum: the constants below are the values the reference names, and a value the platform adds
+// later is read as it comes.
+type RunLeaseCostViewBasis string
+
+// The values of RunLeaseCostViewBasis the reference names.
+const (
+	RunLeaseCostViewBasisProviderInvoice RunLeaseCostViewBasis = "provider_invoice"
+	RunLeaseCostViewBasisMeasured        RunLeaseCostViewBasis = "measured"
+	RunLeaseCostViewBasisEstimated       RunLeaseCostViewBasis = "estimated"
+)
 
 // RunLifecycleAttemptView is the schema RunLifecycleAttemptView of the API reference.
 type RunLifecycleAttemptView struct {
@@ -8883,6 +8962,7 @@ type RunLifecycleEntryView struct {
 	Level       string                 `json:"level"`
 	CauseSeq    *int                   `json:"causeSeq"`
 	Source      *RunLifecycleSourceRef `json:"source"`
+	Note        string                 `json:"note"`
 }
 
 // RunLifecycleSourceRef is the schema RunLifecycleSourceRef of the API reference.
@@ -11483,6 +11563,7 @@ type TrainingEvaluationCadence struct {
 	EvaluationsPerSave *int `json:"evaluationsPerSave"`
 	SaveEverySteps     int  `json:"saveEverySteps"`
 	PeriodicSaves      int  `json:"periodicSaves"`
+	UploadedSaves      *int `json:"uploadedSaves"`
 }
 
 // TrainingExecutionPaths is the schema TrainingExecutionPaths of the API reference.
@@ -11596,6 +11677,14 @@ type TrainingHostTransfer struct {
 	EvaluationPassBytes       int64   `json:"evaluationPassBytes"`
 	Explanation               *string `json:"explanation"`
 	DurationReason            *string `json:"durationReason"`
+}
+
+// TrainingLaunchCheck is the schema TrainingLaunchCheck of the API reference.
+type TrainingLaunchCheck struct {
+	Code      string  `json:"code"`
+	Measured  float64 `json:"measured"`
+	Threshold float64 `json:"threshold"`
+	Text      string  `json:"text"`
 }
 
 // TrainingMemoryAccuracy is the schema TrainingMemoryAccuracy of the API reference.
@@ -12198,6 +12287,7 @@ type TrainingStepsPlan struct {
 	Proof                *TrainingProofPlan         `json:"proof"`
 	EpochTokens          *int64                     `json:"epochTokens"`
 	Network              *TrainingNetworkTime       `json:"network"`
+	LaunchChecks         []TrainingLaunchCheck      `json:"launchChecks"`
 }
 
 // TrainingTokenCountsView is the schema TrainingTokenCountsView of the API reference.

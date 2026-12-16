@@ -7,10 +7,11 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sigvard-ai/sigvard-go/internal/useragent"
 )
 
 // DefaultBaseURL is the default address of the API.
@@ -126,7 +127,7 @@ func (c *Client) wire() {
 	}
 	headers := map[string]string{
 		"X-Sigvard-Client": "sigvard-go/" + Version,
-		"User-Agent":       "sigvard-go/" + Version + " (" + runtime.Version() + ")",
+		"User-Agent":       useragent.Build(Version),
 	}
 	for name, value := range c.config.headers {
 		headers[name] = value

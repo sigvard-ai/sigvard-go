@@ -400,13 +400,22 @@ func TestLiveFollowsTheWholeOrganizationAsOneTaggedStream(t *testing.T) {
 	runs.push("run:abc:status", map[string]any{"status": "running"})
 	runs.push("run:abc:vram", map[string]any{"used": 1}) // not forwarded by the organization's events
 	inference.push("org:org1:pulse", []map[string]any{{"deployId": "d1"}})
-	second := nextOf(t, events)
-	if status, ok := second.Payload.(RunStatusFrame); !ok || second.Topic != "run:abc:status" || status.Status != RunStatusRunning {
-		t.Fatalf("second %+v", second)
+	// The two hubs are separate connections, so the run status and the pulse may come in either order.
+	var status, pulse bool
+	for range 2 {
+		got := nextOf(t, events)
+		if frame, ok := got.Payload.(RunStatusFrame); ok && got.Topic == "run:abc:status" && frame.Status == RunStatusRunning && !status {
+			status = true
+		} else if pulses, ok := got.Payload.([]DeployPulseView); ok && got.Pattern == TopicOrgPulse.Pattern && len(pulses) == 1 && !pulse {
+			pulse = true
+		} else {
+			t.Fatalf("unexpected %+v", got)
+		}
 	}
-	third := nextOf(t, events)
-	if pulses, ok := third.Payload.([]DeployPulseView); !ok || third.Pattern != TopicOrgPulse.Pattern || len(pulses) != 1 {
-		t.Fatalf("third %+v", third)
+	// One hub keeps its order: a forwarded vram frame would come before this status.
+	runs.push("run:abc:status", map[string]any{"status": "completed"})
+	if last := nextOf(t, events); last.Topic != "run:abc:status" {
+		t.Fatalf("the vram frame was forwarded: %+v", last)
 	}
 }
 

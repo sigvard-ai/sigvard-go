@@ -2,9 +2,9 @@ package sigvard
 
 import (
 	"context"
-	"runtime"
 
 	"github.com/sigvard-ai/sigvard-go/inference"
+	"github.com/sigvard-ai/sigvard-go/internal/useragent"
 )
 
 // Requests answers the endpoint's latest calls from its request journal, newest first. query may be nil.
@@ -35,7 +35,7 @@ func (s *InferenceService) Client(endpointKey string, opts ...inference.Option) 
 	all := []inference.Option{
 		inference.WithErrorMapper(inferenceError),
 		inference.WithHeader("X-Sigvard-Client", "sigvard-go/"+Version),
-		inference.WithHeader("User-Agent", "sigvard-go/"+Version+" ("+runtime.Version()+")"),
+		inference.WithHeader("User-Agent", useragent.Build(Version)),
 	}
 	if s.client.config.logger != nil {
 		all = append(all, inference.WithLogger(s.client.config.logger))
